@@ -701,6 +701,16 @@
 
   .field-input:focus { border-color: var(--border-red); }
 
+  select.field-input { cursor: pointer; appearance: none; padding-right: 1.6rem; }
+
+  .field-row { display: flex; gap: 0.6rem; }
+  .field-row > .field-col-wide { flex: 1.5; min-width: 0; }
+  .field-row > .field-col { flex: 1; min-width: 0; }
+
+  @media (max-width: 480px) {
+    .field-row { flex-direction: column; }
+  }
+
   .report-output {
     background: var(--bg);
     border: 1px solid var(--border);
@@ -860,9 +870,15 @@
     </div>
     <div class="modal-body">
 
-      <div>
-        <label class="field-label" for="reportStart">Start (date &amp; time)</label>
-        <input type="datetime-local" id="reportStart" class="field-input" oninput="renderReport()">
+      <div class="field-row">
+        <div class="field-col-wide">
+          <label class="field-label" for="reportStart">Start (date &amp; time)</label>
+          <input type="datetime-local" id="reportStart" class="field-input" oninput="renderReport()">
+        </div>
+        <div class="field-col">
+          <label class="field-label" for="reportTz">Time zone</label>
+          <select id="reportTz" class="field-input" onchange="changeTz()"></select>
+        </div>
       </div>
 
       <div>
@@ -1177,40 +1193,124 @@ function recalc() {
 
 const pad = n => String(n).padStart(2, '0');
 
-// "08/18/2026 14:32"
-function fmtStamp(d) {
-  return `${pad(d.getMonth()+1)}/${pad(d.getDate())}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const LOCAL_TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+const TZ_CHOICES = [
+  { tz: LOCAL_TZ, label: 'Local' },
+  { tz: 'America/New_York', label: 'Eastern' },
+  { tz: 'America/Chicago', label: 'Central' },
+  { tz: 'America/Denver', label: 'Mountain' },
+  { tz: 'America/Phoenix', label: 'Arizona' },
+  { tz: 'America/Los_Angeles', label: 'Pacific' },
+  { tz: 'UTC', label: 'UTC' },
+];
+
+let currentTz = LOCAL_TZ;
+
+// pull date/time pieces of an instant as they read in a given zone
+function partsInTz(date, tz) {
+  const p = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz, hour12: false,
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit',
+  }).formatToParts(date).reduce((a, x) => (a[x.type] = x.value, a), {});
+  // some engines render midnight as hour "24"
+  p.hour = String(+p.hour % 24);
+  return p;
 }
 
-// value format required by <input type="datetime-local">, in local time
-function toInputValue(d) {
-  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+// how far ahead of UTC the zone is, at this instant, in ms
+function tzOffsetMs(date, tz) {
+  const p = partsInTz(date, tz);
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second)
+       - Math.floor(date.getTime() / 1000) * 1000;
+}
+
+// "8:35 PM on this date, in this zone" -> epoch ms (second pass settles DST shifts)
+function wallToEpoch(y, mo, d, h, mi, tz) {
+  const naive = Date.UTC(y, mo - 1, d, h, mi);
+  let epoch = naive - tzOffsetMs(new Date(naive), tz);
+  epoch = naive - tzOffsetMs(new Date(epoch), tz);
+  return epoch;
+}
+
+// short zone name, e.g. EDT / CST / UTC
+function tzAbbr(date, tz) {
+  const part = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'short' })
+    .formatToParts(date).find(x => x.type === 'timeZoneName');
+  return part ? part.value : '';
+}
+
+// "08/18/2026 08:35 PM EDT"
+function fmtStamp(date, tz) {
+  const d = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz, month: '2-digit', day: '2-digit', year: 'numeric',
+  }).format(date);
+  const t = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz, hour: '2-digit', minute: '2-digit', hour12: true,
+  }).format(date);
+  return `${d} ${t} ${tzAbbr(date, tz)}`.trim();
+}
+
+// value format required by <input type="datetime-local">, in the given zone
+function toInputValue(date, tz) {
+  const p = partsInTz(date, tz);
+  return `${p.year}-${p.month}-${p.day}T${pad(p.hour)}:${p.minute}`;
+}
+
+// the instant the picker currently points at, read in the active zone
+function currentStartEpoch() {
+  const raw = document.getElementById('reportStart').value;
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!m) return null;
+  return wallToEpoch(+m[1], +m[2], +m[3], +m[4], +m[5], currentTz);
 }
 
 function buildReport() {
   const items = getSelectedItems();
-  const raw = document.getElementById('reportStart').value;
-  const start = raw ? new Date(raw) : new Date();
-  if (isNaN(start.getTime())) return 'Enter a valid start date & time.';
+  const startMs = currentStartEpoch();
+  if (startMs === null) return 'Enter a valid start date & time.';
 
-  const end = new Date(start.getTime() + finalMins * 60000);
+  const start = new Date(startMs);
+  const end = new Date(startMs + finalMins * 60000);
   const reason = items.length ? items.map(i => i.name).join(', ') : '—';
 
   return [
-    `Date: ${fmtStamp(start)}`,
+    `Date: ${fmtStamp(start, currentTz)}`,
     `Reason: ${reason}`,
     `Length: ${formatLabel(finalMins)}`,
-    `Ends: ${fmtStamp(end)}`,
+    `Ends: ${fmtStamp(end, currentTz)}`,
   ].join('\n');
+}
+
+// hold the instant steady and re-read the picker in the newly chosen zone
+function changeTz() {
+  const startMs = currentStartEpoch();
+  currentTz = document.getElementById('reportTz').value;
+  if (startMs !== null) {
+    document.getElementById('reportStart').value = toInputValue(new Date(startMs), currentTz);
+  }
+  renderReport();
 }
 
 function renderReport() {
   document.getElementById('reportText').textContent = buildReport();
 }
 
+function buildTzOptions() {
+  const sel = document.getElementById('reportTz');
+  const now = new Date();
+  const seen = new Set();
+  sel.innerHTML = TZ_CHOICES.filter(c => !seen.has(c.tz) && seen.add(c.tz))
+    .map(c => `<option value="${c.tz}">${c.label} (${tzAbbr(now, c.tz)})</option>`)
+    .join('');
+  sel.value = currentTz;
+}
+
 function openReport() {
   const startEl = document.getElementById('reportStart');
-  if (!startEl.value) startEl.value = toInputValue(new Date());
+  buildTzOptions();
+  if (!startEl.value) startEl.value = toInputValue(new Date(), currentTz);
   renderReport();
   document.getElementById('reportModal').classList.add('open');
 }
@@ -1267,6 +1367,7 @@ function resetAll() {
   document.getElementById('mod-first').classList.remove('active');
   document.getElementById('mod-rare').classList.remove('active');
   document.querySelectorAll('.offense-item').forEach(el => el.classList.remove('selected'));
+  document.getElementById('reportStart').value = ''; // next report stamps a fresh "now"
   closeReport();
   recalc();
 }
