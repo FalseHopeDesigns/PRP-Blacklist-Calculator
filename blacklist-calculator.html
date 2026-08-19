@@ -739,14 +739,7 @@
   .btn-primary:hover { box-shadow: 0 0 18px rgba(230,57,70,0.45); }
   .btn-primary.copied { background: var(--green); border-color: var(--green); }
 
-  .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text-mid); }
-  .btn-ghost:hover { border-color: var(--red); color: var(--red); }
 
-  .modal-note {
-    font-size: 11px;
-    color: var(--text-dim);
-    line-height: 1.5;
-  }
 </style>
 </head>
 <body>
@@ -879,10 +872,8 @@
 
       <div class="modal-actions">
         <button class="btn btn-primary" id="copyBtn" onclick="copyReport()">Copy</button>
-        <button class="btn btn-ghost" onclick="copyAndOpenPastebin()">Copy &amp; Open Pastebin</button>
       </div>
 
-      <p class="modal-note">Pastebin's API blocks direct browser uploads (CORS), so this copies the report and opens a fresh paste for you — Ctrl+V, then Create.</p>
 
     </div>
   </div>
@@ -1264,10 +1255,6 @@ function copyReport() {
     .catch(() => flashCopied(btn, 'Select & copy'));
 }
 
-function copyAndOpenPastebin() {
-  writeClipboard(buildReport()).catch(() => {});
-  window.open('https://pastebin.com/', '_blank', 'noopener');
-}
 
 function resetAll() {
   selected.clear();
