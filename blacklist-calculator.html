@@ -1266,6 +1266,16 @@ function currentStartEpoch() {
   return wallToEpoch(+m[1], +m[2], +m[3], +m[4], +m[5], currentTz);
 }
 
+// active modifiers, worded to match the sidebar; first/rare are mutually exclusive
+function getModifierSummary() {
+  const out = [];
+  if (mods.first) out.push('First Offense (÷2)');
+  else if (mods.rare) out.push('Rare Offense (÷4)');
+  if (repeatCount > 0) out.push(`Repeat Offender ×${repeatCount} (+${formatLabel(repeatCount * 60)})`);
+  customMods.forEach(m => out.push(`Custom ${m.raw}`));
+  return out;
+}
+
 function buildReport() {
   const items = getSelectedItems();
   const startMs = currentStartEpoch();
@@ -1274,13 +1284,18 @@ function buildReport() {
   const start = new Date(startMs);
   const end = new Date(startMs + finalMins * 60000);
   const reason = items.length ? items.map(i => i.name).join(', ') : '—';
+  const modifiers = getModifierSummary();
 
-  return [
+  const lines = [
     `Date: ${fmtStamp(start, currentTz)}`,
     `Reason: ${reason}`,
+  ];
+  if (modifiers.length) lines.push(`Modifier: ${modifiers.join(', ')}`);
+  lines.push(
     `Length: ${formatLabel(finalMins)}`,
     `Ends: ${fmtStamp(end, currentTz)}`,
-  ].join('\n');
+  );
+  return lines.join('\n');
 }
 
 // hold the instant steady and re-read the picker in the newly chosen zone
