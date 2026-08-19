@@ -397,6 +397,36 @@
 
   .reset-btn:hover { border-color: var(--red); color: var(--red); }
 
+  /* Report button */
+  .report-btn {
+    width: 100%;
+    padding: 0.7rem;
+    background: var(--red);
+    border: 1px solid var(--red);
+    border-radius: 6px;
+    color: #fff;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+    margin-top: 0.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+
+  .report-btn:hover { box-shadow: 0 0 18px rgba(230,57,70,0.45); }
+  .report-btn:disabled {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--text-dim);
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
   /* Repeat counter */
   .repeat-counter {
     display: flex;
@@ -586,6 +616,137 @@
   .scroll-offenses::-webkit-scrollbar { width: 4px; }
   .scroll-offenses::-webkit-scrollbar-track { background: transparent; }
   .scroll-offenses::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* ---- Report modal ---- */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(4,6,9,0.8);
+    backdrop-filter: blur(3px);
+    z-index: 50;
+    display: none;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 3rem 1.25rem;
+    overflow-y: auto;
+  }
+
+  .modal-overlay.open { display: flex; }
+
+  .modal {
+    width: 100%;
+    max-width: 540px;
+    background: var(--bg2);
+    border: 1px solid var(--border-red);
+    border-radius: 10px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+    overflow: hidden;
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0.85rem 1.1rem;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg3);
+  }
+
+  .modal-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-mid);
+    flex: 1;
+  }
+
+  .modal-close {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-size: 15px;
+    cursor: pointer;
+    padding: 2px 6px;
+    line-height: 1;
+  }
+
+  .modal-close:hover { color: var(--red); }
+
+  .modal-body { padding: 1.1rem; display: flex; flex-direction: column; gap: 0.9rem; }
+
+  .field-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 0.4rem;
+    display: block;
+  }
+
+  .field-input {
+    width: 100%;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.55rem 0.7rem;
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.15s;
+    color-scheme: dark;
+  }
+
+  .field-input:focus { border-color: var(--border-red); }
+
+  .report-output {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.9rem;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12.5px;
+    line-height: 1.75;
+    color: var(--text);
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 260px;
+    overflow-y: auto;
+  }
+
+  .modal-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+
+  .btn {
+    flex: 1;
+    min-width: 120px;
+    padding: 0.6rem 0.8rem;
+    border-radius: 6px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .btn-primary { background: var(--red); border: 1px solid var(--red); color: #fff; }
+  .btn-primary:hover { box-shadow: 0 0 18px rgba(230,57,70,0.45); }
+  .btn-primary.copied { background: var(--green); border-color: var(--green); }
+
+  .btn-ghost { background: transparent; border: 1px solid var(--border); color: var(--text-mid); }
+  .btn-ghost:hover { border-color: var(--red); color: var(--red); }
+
+  .modal-note {
+    font-size: 11px;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
 </style>
 </head>
 <body>
@@ -683,9 +844,45 @@
             <div id="customModList"></div>
           </div>
 
+          <button class="report-btn" id="reportBtn" onclick="openReport()" disabled>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            Generate Report
+          </button>
+
           <button class="reset-btn" onclick="resetAll()">Reset All</button>
         </div>
       </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Report modal -->
+<div class="modal-overlay" id="reportModal" onclick="if(event.target===this) closeReport()">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="card-header-dot"></div>
+      <span class="modal-title">Blacklist Report</span>
+      <button class="modal-close" onclick="closeReport()">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <div>
+        <label class="field-label" for="reportStart">Start (date &amp; time)</label>
+        <input type="datetime-local" id="reportStart" class="field-input" oninput="renderReport()">
+      </div>
+
+      <div>
+        <label class="field-label">Output</label>
+        <div class="report-output" id="reportText"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-primary" id="copyBtn" onclick="copyReport()">Copy</button>
+        <button class="btn btn-ghost" onclick="copyAndOpenPastebin()">Copy &amp; Open Pastebin</button>
+      </div>
+
+      <p class="modal-note">Pastebin's API blocks direct browser uploads (CORS), so this copies the report and opens a fresh paste for you — Ctrl+V, then Create.</p>
 
     </div>
   </div>
@@ -794,6 +991,7 @@ const selected = new Set();
 const mods = { first: false, rare: false };
 let repeatCount = 0;
 let customMods = []; // { raw, op, value, unit }
+let finalMins = 0;   // last computed total, used by the report
 
 function formatDuration(mins) {
   if (mins === 0) return { val: '0', unit: 'no offenses selected' };
@@ -816,6 +1014,16 @@ function formatLabel(mins) {
   }
   const d = mins / 1440;
   return `${Math.round(d * 10) / 10} day${d !== 1 ? 's' : ''}`;
+}
+
+function getSelectedItems() {
+  const items = [];
+  offenses.forEach((cat, ci) => {
+    cat.items.forEach((off, oi) => {
+      if (selected.has(`${ci}-${oi}`)) items.push(off);
+    });
+  });
+  return items;
 }
 
 function toggleOffense(id) {
@@ -903,13 +1111,7 @@ function renderCustomMods() {
 }
 
 function recalc() {
-  const items = [];
-  offenses.forEach((cat, ci) => {
-    cat.items.forEach((off, oi) => {
-      const id = `${ci}-${oi}`;
-      if (selected.has(id)) items.push(off);
-    });
-  });
+  const items = getSelectedItems();
 
   let base = items.reduce((sum, i) => sum + i.dur, 0);
   let final = base;
@@ -927,9 +1129,15 @@ function recalc() {
   });
   final = Math.max(0, final);
 
+  finalMins = final;
+  document.getElementById('reportBtn').disabled = items.length === 0;
+
   const fmt = formatDuration(final);
   document.getElementById('resultTime').textContent = fmt.val;
   document.getElementById('resultUnit').textContent = fmt.unit;
+
+  // keep an open report in sync with live edits
+  if (document.getElementById('reportModal').classList.contains('open')) renderReport();
 
   const breakdownItems = document.getElementById('breakdownItems');
   const emptyMsg = document.getElementById('emptyMsg');
@@ -974,6 +1182,93 @@ function recalc() {
   breakdownItems.innerHTML = html;
 }
 
+/* ---------- Report ---------- */
+
+const pad = n => String(n).padStart(2, '0');
+
+// "08/18/2026 14:32"
+function fmtStamp(d) {
+  return `${pad(d.getMonth()+1)}/${pad(d.getDate())}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+// value format required by <input type="datetime-local">, in local time
+function toInputValue(d) {
+  return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function buildReport() {
+  const items = getSelectedItems();
+  const raw = document.getElementById('reportStart').value;
+  const start = raw ? new Date(raw) : new Date();
+  if (isNaN(start.getTime())) return 'Enter a valid start date & time.';
+
+  const end = new Date(start.getTime() + finalMins * 60000);
+  const reason = items.length ? items.map(i => i.name).join(', ') : '—';
+
+  return [
+    `Date: ${fmtStamp(start)}`,
+    `Reason: ${reason}`,
+    `Length: ${formatLabel(finalMins)}`,
+    `Ends: ${fmtStamp(end)}`,
+  ].join('\n');
+}
+
+function renderReport() {
+  document.getElementById('reportText').textContent = buildReport();
+}
+
+function openReport() {
+  const startEl = document.getElementById('reportStart');
+  if (!startEl.value) startEl.value = toInputValue(new Date());
+  renderReport();
+  document.getElementById('reportModal').classList.add('open');
+}
+
+function closeReport() {
+  document.getElementById('reportModal').classList.remove('open');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeReport();
+});
+
+function flashCopied(btn, label) {
+  const original = btn.textContent;
+  btn.textContent = label;
+  btn.classList.add('copied');
+  setTimeout(() => { btn.textContent = original; btn.classList.remove('copied'); }, 1400);
+}
+
+// clipboard API needs a secure context; fall back to execCommand for plain file:// in Firefox
+function writeClipboard(text) {
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(text);
+  }
+  return new Promise((resolve, reject) => {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(ta);
+    ok ? resolve() : reject(new Error('copy failed'));
+  });
+}
+
+function copyReport() {
+  const btn = document.getElementById('copyBtn');
+  writeClipboard(buildReport())
+    .then(() => flashCopied(btn, 'Copied'))
+    .catch(() => flashCopied(btn, 'Select & copy'));
+}
+
+function copyAndOpenPastebin() {
+  writeClipboard(buildReport()).catch(() => {});
+  window.open('https://pastebin.com/', '_blank', 'noopener');
+}
+
 function resetAll() {
   selected.clear();
   mods.first = false;
@@ -985,6 +1280,7 @@ function resetAll() {
   document.getElementById('mod-first').classList.remove('active');
   document.getElementById('mod-rare').classList.remove('active');
   document.querySelectorAll('.offense-item').forEach(el => el.classList.remove('selected'));
+  closeReport();
   recalc();
 }
 
